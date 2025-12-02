@@ -32,9 +32,13 @@ class Application
 
     private function createRequest(): Request
     {
+        $uri = $_SERVER['REQUEST_URI'] ?? '/';
+        // Parse URL and extract only the path (without query string)
+        $path = parse_url($uri, PHP_URL_PATH) ?? '/';
+        
         return new Request(
             $_SERVER['REQUEST_METHOD'] ?? 'GET',
-            $_SERVER['REQUEST_URI'] ?? '/',
+            $path,
             $_GET,
             $_POST,
             $_SERVER['HTTP_AUTHORIZATION'] ?? null

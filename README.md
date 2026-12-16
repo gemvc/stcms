@@ -15,8 +15,8 @@ A Composer-installable PHP library for building modern, component-based frontend
 - 🌍 **Auto-Language Detection**: No manual configuration - languages auto-detected from `/pages/` structure
 - 🔧 **Perfect Bootstrap Class**: All initialization, validation, and app startup handled automatically
 - 🚀 **Hybrid Rendering**: Twig for server-side, React for interactive components
-- 🔌 **API Integration**: Fetch data from GEMVC or any API using Guzzle
-- ⚡ **Modern Caching**: Symfony Cache (APCu/file)
+- 🔌 **API Integration**: Fetch data via the standalone `gemvc/http-client` package (1.3+)
+- ⚡ **Template caching**: Twig compiled-template cache
 - 🛠️ **Powerful CLI**:
   - `init` command for one-step project scaffolding
   - `install:help` to add full documentation and examples
@@ -120,6 +120,28 @@ project-root/
 - **Dynamic data** handled via standard GET parameters (`?id=123`), automatically available in templates
 
 ---
+
+## HTTP integration
+
+STCMS requires PHP 8.2–8.x with the cURL extension. Set `API_BASE_URL` to a trusted server-side HTTP(S) URL. Existing installations with `API_EXAMPLE_URL` are supported as a fallback; new scaffolds use `API_BASE_URL`.
+
+```dotenv
+API_BASE_URL=https://api.example.com/v1
+```
+
+```php
+use Gemvc\Stcms\Core\ApiClient;
+
+$api = new ApiClient($_ENV['API_BASE_URL']);
+$data = $api->get('/user/profile', $jwt);
+$result = $api->patch('/users/42', ['active' => true], $jwt);
+```
+
+Bootstrap injects the configured client into Application; registered route handlers can use `$app->getApiClient()`. Leading slashes in endpoints are relative to the configured API prefix. Absolute endpoints, traversal, redirects and ambiguous path encodings are rejected or not followed. Application code must select trusted endpoint paths and protect credentials; this is not a general-purpose SSRF filter.
+
+JSON methods return object/array data, return an empty array for empty 204/205 responses, and throw `ApiException` for unsuccessful status codes, transport failures or invalid JSON. The lower-level `request()` method returns a typed HTTP response (including non-2xx statuses) and preserves raw bytes and response headers for future protocol adapters. Default response bounds are 1 MiB body and 64 KiB headers; configure them in the ApiClient constructor. The HTTP transport is independently injectable through `HttpClientInterface`.
+
+Existing session JWT-to-template/React behavior has been retained for compatibility in this transport migration; it is not a new browser authentication design. Message Engine integration, server-side authentication hardening, and multi-upstream aggregation are separate follow-up work. No GEMVC Core upgrade is required.
 
 ## Philosophy
 

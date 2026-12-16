@@ -34,16 +34,18 @@ STCMS is a Composer-installable PHP library for building modern, component-based
 
 ## 2. Composer Dependencies Provided by STCMS
 
+**Transport migration:** Bootstrap injects `ApiClient` using `API_BASE_URL` (legacy `API_EXAMPLE_URL` fallback). Endpoints are relative to the configured prefix; do not pass arbitrary browser URLs. `request()` provides raw typed responses, while JSON methods throw sanitized `ApiException` messages. Message Engine, aggregation and a new authentication model are not yet integrated.
+
 When you install STCMS via Composer, you automatically get a suite of powerful PHP packages that enable modern, secure, and scalable web development:
 
 | Package                | Purpose/Role                                                                 |
 |------------------------|------------------------------------------------------------------------------|
-| `php >=8.0`            | Requires PHP 8.0 or higher                                                   |
-| `symfony/cache`        | Modern caching (APCu or file-based) for performance and scalability          |
+| `php ^8.2`            | Requires PHP 8.2 or higher within PHP 8.x                                                   |
+| `ext-curl`             | Required by STCMS's HTTP transport          |
 | `symfony/dotenv`       | Environment variable management via `.env` files                             |
 | `symfony/console`      | CLI commands (for project initialization, cache clearing, etc.)              |
 | `symfony/filesystem`   | File and directory management utilities                                      |
-| `guzzlehttp/guzzle`    | HTTP client for API integration (fetching data from GEMVC or other APIs)     |
+| `gemvc/http-client`    | HTTP client for API integration (fetching data from GEMVC or other APIs)     |
 | `twig/twig`            | Templating engine for server-side rendering                                  |
 | `ext-apcu` (optional)  | In-memory caching for best performance (recommended, but not required)        |
 
@@ -166,8 +168,8 @@ The `public/index.php` file bootstraps the entire application. It loads Composer
   - `is_authenticated()` - Authentication check
 
 ### ApiClient.php
-- HTTP API communication using Guzzle.
-- Supports GET, POST, PUT, DELETE, JWT authentication, error handling, and timeouts.
+- HTTP API communication using gemvc/http-client 1.3+ through an injectable typed transport.
+- Supports GET, POST, PUT, PATCH, DELETE, optional bearer JWT, bounded responses and error handling.
 
 ### Request.php & Response.php
 - Encapsulate HTTP request/response.
@@ -513,7 +515,7 @@ This makes your custom PHP functions available globally as if they were built-in
 - Use HTTPS and secure headers (see `.htaccess`).
 
 ### API Integration & Caching
-- Use `ApiClient.php` for API calls (with Guzzle, JWT, and caching).
+- Use `ApiClient.php` for API calls (with gemvc/http-client and optional JWT).
 - Use Symfony Cache (APCu/file) for performance.
 
 ### 🚀 The Routing System: Simple, Predictable, and Powerful
@@ -590,7 +592,7 @@ This approach removes the need to maintain a manual list of languages and ensure
 #### Environment Configuration (.env)
 Your `.env` file still controls the *default* language.
 ```env
-API_BASE_URL=api.example.com
+API_BASE_URL=https://api.example.com
 CACHE_DRIVER=apcu
 DEFAULT_LANGUAGE=en
 ```
@@ -1214,7 +1216,7 @@ This makes your custom PHP functions available globally as if they were built-in
 - Use HTTPS and secure headers (see `.htaccess`).
 
 ### API Integration & Caching
-- Use `ApiClient.php` for API calls (with Guzzle, JWT, and caching).
+- Use `ApiClient.php` for API calls (with gemvc/http-client and optional JWT).
 - Use Symfony Cache (APCu/file) for performance.
 
 ### 🚀 The Routing System: Simple, Predictable, and Powerful
@@ -1291,7 +1293,7 @@ This approach removes the need to maintain a manual list of languages and ensure
 #### Environment Configuration (.env)
 Your `.env` file still controls the *default* language.
 ```env
-API_BASE_URL=api.example.com
+API_BASE_URL=https://api.example.com
 CACHE_DRIVER=apcu
 DEFAULT_LANGUAGE=en
 ```

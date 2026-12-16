@@ -64,7 +64,7 @@ class Bootstrap
         $_ENV['APP_ENV'] = $_ENV['APP_ENV'] ?? 'production';
         
         // API configuration
-        $_ENV['API_BASE_URL'] = $_ENV['API_BASE_URL'] ?? 'http://localhost:80';
+        $_ENV['API_BASE_URL'] = $_ENV['API_BASE_URL'] ?? $_ENV['API_EXAMPLE_URL'] ?? 'http://localhost:80';
         
         // Vite configuration
         $_ENV['VITE_BASE_URL'] = $_ENV['VITE_BASE_URL'] ?? 'http://localhost:8000';
@@ -130,7 +130,7 @@ class Bootstrap
         error_log('STCMS: Bootstrap - APP_ENV: ' . $_ENV['APP_ENV']);
         error_log('STCMS: Bootstrap - DEFAULT_LANGUAGE: ' . $_ENV['DEFAULT_LANGUAGE']);
         error_log('STCMS: Bootstrap - VITE_BASE_URL: ' . $_ENV['VITE_BASE_URL']);
-        error_log('STCMS: Bootstrap - API_BASE_URL: ' . $_ENV['API_BASE_URL']);
+
     }
 
     /**
@@ -233,7 +233,7 @@ class Bootstrap
         $router = new MultilingualRouter($this->getSupportedLanguages());
         
         // Initialize and run Application
-        $app = new Application($router, $templateEngine);
+        $app = new Application($router, $templateEngine, new ApiClient($config['API_BASE_URL']));
         $app->run();
     }
 }

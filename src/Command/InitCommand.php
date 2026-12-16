@@ -64,6 +64,7 @@ class InitCommand extends Command
             'assets/js/components',
             'assets/css',
             'components',
+            'config',
             'pages/en',
             'public/assets/build',
             'templates',
@@ -82,6 +83,11 @@ class InitCommand extends Command
         $fs->copy($setupDir . '/env.template', $root . '/.env');
         $fs->copy($setupDir . '/package.json', $root . '/package.json');
         
+        // Never overwrite a host's trusted upstream configuration.
+        if (!$fs->exists($root . '/config/services.php')) {
+            $fs->copy($setupDir . '/services.php', $root . '/config/services.php');
+        }
+
         // Copy the README.md from the package root to the project root
         $packageReadme = realpath(__DIR__ . '/../../README.md');
         if ($packageReadme && $fs->exists($packageReadme)) {

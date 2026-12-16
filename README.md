@@ -141,7 +141,51 @@ Bootstrap injects the configured client into Application; registered route handl
 
 JSON methods return object/array data, return an empty array for empty 204/205 responses, and throw `ApiException` for unsuccessful status codes, transport failures or invalid JSON. The lower-level `request()` method returns a typed HTTP response (including non-2xx statuses) and preserves raw bytes and response headers for future protocol adapters. Default response bounds are 1 MiB body and 64 KiB headers; configure them in the ApiClient constructor. The HTTP transport is independently injectable through `HttpClientInterface`.
 
-Existing session JWT-to-template/React behavior has been retained for compatibility in this transport migration; it is not a new browser authentication design. Message Engine integration, server-side authentication hardening, and multi-upstream aggregation are separate follow-up work. No GEMVC Core upgrade is required.
+Existing session JWT-to-template/React behavior has been retained for compatibility in this transport migration; it is not a new browser authentication design. The opt-in Message Engine response profile and multi-upstream aggregation are available as described below. Server-side authentication hardening is separate follow-up work. No GEMVC Core upgrade is required.
+
+## Multi-service gateway (Message Engine Developer Preview)
+
+Define trusted upstreams in `config/services.php` (created by the CLI in new projects):
+
+```php
+<?php
+use Gemvc\Stcms\Service\ResponseProfile;
+use Gemvc\Stcms\Service\Upstream;
+
+return [
+    'catalog' => new Upstream('https://catalog.example.com/v1', ResponseProfile::MessageV1),
+    'billing' => new Upstream('https://billing.example.com/api', ResponseProfile::Json),
+];
+```
+
+The `default` service still uses `API_BASE_URL` and the JSON profile. Each additional service pins its response profile. Use the gateway from trusted PHP route handlers or application services:
+
+```php
+use Gemvc\Stcms\Service\ServiceCall;
+use Gemvc\Stcms\Service\ServiceResult;
+
+$results = $app->getServiceGateway()->sendAll([
+    'products' => new ServiceCall('catalog', 'GET', '/products'),
+    'invoices' => new ServiceCall('billing', 'GET', '/invoices', bearerToken: $billingJwt),
+]);
+
+foreach ($results as $key => $result) {
+    if (!$result instanceof ServiceResult || !$result->isSuccessful()) {
+        // Handle transport/protocol failures and valid upstream HTTP errors separately.
+        continue;
+    }
+    // JSON profile: array. MessageV1: validated Gemvc\MessageEngine\Envelope.
+    // Select only the business fields required for rendering.
+}
+```
+
+For custom host routes, construct a Router, register handlers, then call `$bootstrap->createApplication($router)->run()`. Do not expose a generic browser-controlled gateway or forward all server/session credentials to every service.
+
+- The gateway uses the bounded cURL HTTP Client 1.3 transport; batches default to 16 calls maximum and concurrency 4. Responses remain buffered.
+- All entries are validated before dispatch. Afterwards results and independent transport/protocol failures preserve input keys; valid 401/403/other HTTP errors remain responses.
+- `MessageV1` pins `application/vnd.gemvc+json`, delegates strict envelope decoding to Message Engine, and enforces response status agreement. The `Json` profile pins `application/json` (empty 204/205 supported). Duplicate Content-Type headers, wrong profiles and unsupported encodings fail closed; no automatic downgrade.
+- Requests with data use ordinary JSON, not an invented request-envelope format. Bearer tokens are explicit per call; no automatic cross-service credential propagation.
+- Message Engine 1.3 is a developer preview. This integration is a response-protocol adapter, **not an encrypted transport or identity/replay system**. Use trusted configuration, HTTPS with certificate validation and existing backend authentication/authorization. Encrypted profile, AAD, scoped key resolution, replay protection, production trust qualification and native typed Gateway execution are not included.
 
 ## Philosophy
 

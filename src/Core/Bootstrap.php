@@ -5,6 +5,9 @@ use Symfony\Component\Dotenv\Dotenv;
 use Gemvc\Stcms\Core\TemplateEngine;
 use Gemvc\Stcms\Core\MultilingualRouter;
 use Gemvc\Stcms\Core\Application;
+use Gemvc\Stcms\Service\ResponseProfile;
+use Gemvc\Stcms\Service\ServiceGateway;
+use Gemvc\Stcms\Service\Upstream;
 
 /**
  * Bootstrap class for STCMS application initialization
@@ -208,16 +211,27 @@ class Bootstrap
         }
     }
 
-    /**
-     * Run the complete application
-     * Initializes all services and starts the application
-     */
-    public function runApp(): void
+    /** Read trusted PHP configuration from the project, never from browser input. */
+    public function createServiceGateway(): ServiceGateway
     {
-        // Get configuration
+        $services = [
+            'default' => new Upstream($this->config['API_BASE_URL'], ResponseProfile::Json),
+        ];
+        $file = $this->projectRoot . '/config/services.php';
+        if (is_file($file)) {
+            $configured = require $file;
+            if (!is_array($configured)) {
+                throw new \RuntimeException('STCMS services configuration must return an array.');
+            }
+            $services = array_replace($services, $configured);
+        }
+        return new ServiceGateway($services);
+    }
+
+    /** Create an application with the standard router or a host-configured router. */
+    public function createApplication(?Router $router = null): Application
+    {
         $config = $this->getConfig();
-        
-        // Initialize TemplateEngine
         $templateEngine = new TemplateEngine(
             [
                 $this->projectRoot . '/pages',
@@ -228,12 +242,17 @@ class Bootstrap
             $config['APP_ENV'],
             $config['VITE_BASE_URL']
         );
-        
-        // Initialize Router
-        $router = new MultilingualRouter($this->getSupportedLanguages());
-        
-        // Initialize and run Application
-        $app = new Application($router, $templateEngine, new ApiClient($config['API_BASE_URL']));
-        $app->run();
+        $router ??= new MultilingualRouter($this->getSupportedLanguages());
+        return new Application(
+            $router,
+            $templateEngine,
+            new ApiClient($config['API_BASE_URL']),
+            $this->createServiceGateway(),
+        );
+    }
+
+    public function runApp(): void
+    {
+        $this->createApplication()->run();
     }
 }

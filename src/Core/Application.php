@@ -1,18 +1,24 @@
 <?php
 namespace Gemvc\Stcms\Core;
 
+use Gemvc\Stcms\Service\ResponseProfile;
+use Gemvc\Stcms\Service\ServiceGateway;
+use Gemvc\Stcms\Service\Upstream;
+
 class Application
 {
     private Router $router;
     private TemplateEngine $templateEngine;
     private array $session;
     private ?ApiClient $apiClient;
+    private ?ServiceGateway $serviceGateway;
 
-    public function __construct(Router $router, TemplateEngine $templateEngine, ?ApiClient $apiClient = null)
+    public function __construct(Router $router, TemplateEngine $templateEngine, ?ApiClient $apiClient = null, ?ServiceGateway $serviceGateway = null)
     {
         $this->router = $router;
         $this->templateEngine = $templateEngine;
         $this->apiClient = $apiClient;
+        $this->serviceGateway = $serviceGateway;
 
         // Read persisted session values only after PHP has restored the session.
         if (session_status() === PHP_SESSION_NONE && !session_start()) {
@@ -78,6 +84,13 @@ class Application
         return $this->apiClient ??= new ApiClient(
             $_ENV['API_BASE_URL'] ?? $_ENV['API_EXAMPLE_URL'] ?? 'http://localhost:80'
         );
+    }
+
+    public function getServiceGateway(): ServiceGateway
+    {
+        return $this->serviceGateway ??= new ServiceGateway([
+            'default' => new Upstream($this->getApiClient()->getBaseUrl(), ResponseProfile::Json),
+        ]);
     }
 
     public function getSession(): array

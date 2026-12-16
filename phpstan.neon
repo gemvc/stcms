@@ -1,0 +1,9 @@
+parameters:
+    level: 9
+    phpVersion: 80200
+    paths:
+        - src/Core/ApiClient.php
+        - src/Core/ApiEndpoint.php
+        - src/Core/ApiException.php
+        - src/Core/JsonResponseDecoder.php
+        - src/Service

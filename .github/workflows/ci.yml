@@ -32,10 +32,13 @@ jobs:
       - name: Confirm released transport dependency
         run: |
           composer show gemvc/http-client
+          composer show gemvc/message-engine
           php -r 'require "vendor/autoload.php"; if (!interface_exists("Gemvc\\Http\\Client\\HttpClientInterface") || class_exists("GuzzleHttp\\Client")) exit(1);'
       - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php -l bin/stcms
       - run: composer test
+      - name: PHPStan Level 9 (HTTP and service gateway)
+        run: composer phpstan:transport
 
   consumer-install:
     name: Composer consumer and CLI scaffold
@@ -57,10 +60,12 @@ jobs:
           php -r 'file_put_contents("composer.json", json_encode(["repositories"=>[["type"=>"path","url"=>getenv("GITHUB_WORKSPACE"),"options"=>["symlink"=>false,"versions"=>["gemvc/stcms"=>"0.0.0"]]]],"require"=>["gemvc/stcms"=>"0.0.0"]], JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));'
           composer install --no-dev --no-interaction --prefer-dist
           composer show gemvc/http-client
+          composer show gemvc/message-engine
           composer check-platform-reqs --no-dev
-          php -r 'require "vendor/autoload.php"; if (class_exists("GuzzleHttp\\Client") || class_exists("PHPUnit\\Framework\\TestCase")) exit(1);'
+          php -r 'require "vendor/autoload.php"; if (class_exists("GuzzleHttp\\Client") || class_exists("PHPUnit\\Framework\\TestCase") || !class_exists("Gemvc\\MessageEngine\\Decoder")) exit(1);'
           php vendor/bin/stcms init
           test -f public/index.php
+          test -f config/services.php
           grep -q '^API_BASE_URL=' .env
           php -S 127.0.0.1:18765 -t public public/index.php > /tmp/stcms-consumer.log 2>&1 &
           pid=$!

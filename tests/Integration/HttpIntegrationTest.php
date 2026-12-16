@@ -17,6 +17,7 @@ final class HttpIntegrationTest extends TestCase
     /** @var list<array{process: resource, log: string}> */
     private static array $servers = [];
     private static string $upstream;
+    private static string $upstream2;
     private static string $frontend;
     private static string $root;
 
@@ -24,9 +25,15 @@ final class HttpIntegrationTest extends TestCase
     {
         self::$root = sys_get_temp_dir() . '/stcms-test-' . bin2hex(random_bytes(6));
         $fs = new Filesystem();
-        $fs->mkdir([self::$root . '/pages/en', self::$root . '/templates', self::$root . '/components', self::$root . '/sessions']);
+        $fs->mkdir([self::$root . '/pages/en', self::$root . '/templates', self::$root . '/components', self::$root . '/sessions', self::$root . '/config']);
         try {
             self::$upstream = self::startServer('upstream.php');
+            self::$upstream2 = self::startServer('upstream.php');
+            $config = '<?php return ['
+                . "'catalog' => new \\Gemvc\\Stcms\\Service\\Upstream(" . var_export(self::$upstream . '/v1', true) . ', \\Gemvc\\Stcms\\Service\\ResponseProfile::MessageV1),'
+                . "'billing' => new \\Gemvc\\Stcms\\Service\\Upstream(" . var_export(self::$upstream2 . '/v1', true) . ', \\Gemvc\\Stcms\\Service\\ResponseProfile::Json),'
+                . '];';
+            file_put_contents(self::$root . '/config/services.php', $config);
             file_put_contents(self::$root . '/.env', "APP_ENV=production\nDEFAULT_LANGUAGE=en\nAPI_BASE_URL=" . self::$upstream . "/v1\n");
             file_put_contents(self::$root . '/pages/en/index.twig', '{{ user.name|default("Anonymous") }}');
             file_put_contents(self::$root . '/pages/en/404.twig', 'not found');
@@ -148,5 +155,20 @@ final class HttpIntegrationTest extends TestCase
         $error = $http->send(new HttpRequest('GET', self::$frontend . '/runtime-error'));
         self::assertSame(500, $error->statusCode);
         self::assertSame('Internal Server Error', $error->body);
+    }
+
+    public function testConfiguredGatewayAggregatesRealIndependentServices(): void
+    {
+        $http = (new HttpClient())->setTimeouts(3, 5);
+        $response = $http->send(new HttpRequest('GET', self::$frontend . '/aggregate'));
+        self::assertSame(200, $response->statusCode, $response->body);
+        $data = json_decode($response->body, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(200, $data['catalog']['status']);
+        self::assertSame('Bearer catalog-only', $data['catalog']['data']['authorization']);
+        self::assertSame(200, $data['billing']['status']);
+        self::assertNull($data['billing']['data']['authorization']);
+        self::assertSame(401, $data['auth']['status']);
+        self::assertNull($data['auth']['data']);
+        self::assertSame(\Gemvc\Stcms\Service\ProtocolException::class, $data['wrong']['failure']);
     }
 }

@@ -27,4 +27,29 @@ if (str_starts_with($_SERVER['REQUEST_URI'], '/dynamic/') || $_SERVER['REQUEST_U
     return;
 }
 $bootstrap = new \Gemvc\Stcms\Core\Bootstrap($root);
+if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/aggregate') {
+    $router = new \Gemvc\Stcms\Core\Router();
+    $router->get('/aggregate', static function ($request, \Gemvc\Stcms\Core\Application $app): \Gemvc\Stcms\Core\Response {
+        $results = $app->getServiceGateway()->sendAll([
+            'catalog' => new \Gemvc\Stcms\Service\ServiceCall('catalog', 'GET', '/message/ok', bearerToken: 'catalog-only'),
+            'billing' => new \Gemvc\Stcms\Service\ServiceCall('billing', 'GET', '/echo'),
+            'auth' => new \Gemvc\Stcms\Service\ServiceCall('catalog', 'GET', '/message/auth'),
+            'wrong' => new \Gemvc\Stcms\Service\ServiceCall('catalog', 'GET', '/message/plain'),
+        ]);
+        $out = [];
+        foreach ($results as $key => $result) {
+            if ($result instanceof \Gemvc\Stcms\Service\ServiceResult) {
+                $out[$key] = [
+                    'status' => $result->statusCode,
+                    'data' => $result->payload instanceof \Gemvc\MessageEngine\Envelope ? $result->payload->data() : $result->payload,
+                ];
+            } else {
+                $out[$key] = ['failure' => get_class($result)];
+            }
+        }
+        return (new \Gemvc\Stcms\Core\Response())->json($out);
+    });
+    $bootstrap->createApplication($router)->run();
+    return;
+}
 $bootstrap->runApp();

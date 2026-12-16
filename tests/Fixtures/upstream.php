@@ -1,7 +1,38 @@
 <?php
 declare(strict_types=1);
 
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+use Gemvc\MessageEngine\GemvcResponse;
+
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (is_string($path) && str_starts_with($path, '/v1/message/')) {
+    if (($_SERVER['HTTP_ACCEPT'] ?? '') !== GemvcResponse::mediaType()) {
+        GemvcResponse::error(406, 'NOT_ACCEPTABLE', 'Wrong profile.')->show();
+        return;
+    }
+    if ($path === '/v1/message/auth') {
+        GemvcResponse::error(401, 'UNAUTHORIZED', 'Authentication required.')->show();
+        return;
+    }
+    if ($path === '/v1/message/plain') {
+        header('Content-Type: application/json');
+        echo '{"data":{"unexpected":true}}';
+        return;
+    }
+    if ($path === '/v1/message/mismatch') {
+        header('Content-Type: application/vnd.gemvc+json');
+        http_response_code(201);
+        echo GemvcResponse::ok(['unexpected'=>true])->envelope->json();
+        return;
+    }
+    GemvcResponse::ok([
+        'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? null,
+        'method' => $_SERVER['REQUEST_METHOD'],
+        'body' => file_get_contents('php://input'),
+    ])->show();
+    return;
+}
 header('Content-Type: application/json');
 if ($path === '/v1/empty') {
     http_response_code(204);

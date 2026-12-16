@@ -40,12 +40,11 @@
             </div>
         </div>
 
-        {% if is_authenticated() %}
+        {% if authenticated and user %}
             <div class="bg-white p-6 rounded-lg shadow-md mb-8">
                 <h2 class="text-2xl font-semibold mb-4 text-gray-800">User Profile</h2>
                 <div id="user-profile-root" 
-                     data-user="{{ user|json_encode }}" 
-                     data-jwt="{{ jwt }}">
+                     data-user="{{ user|json_encode|e('html_attr') }}">
                     <!-- React component will render here -->
                 </div>
             </div>
@@ -53,11 +52,11 @@
             <div class="bg-white p-6 rounded-lg shadow-md mb-8">
                 <h2 class="text-2xl font-semibold mb-4 text-gray-800">Authentication</h2>
                 <p class="text-gray-600 mb-4">
-                    JWT tokens are managed securely on the server side and only exposed to React components when authenticated.
+                    JWTs remain in the server-side PHP session. React uses same-origin STCMS endpoints.
                 </p>
                 <div class="bg-blue-50 p-4 rounded">
                     <p class="text-sm text-blue-800">
-                        <strong>Security Note:</strong> JWT tokens are stored in PHP sessions and only passed to React components when the user is authenticated.
+                        <strong>Security Note:</strong> Never pass bearer credentials to Twig or JavaScript.
                     </p>
                 </div>
             </div>

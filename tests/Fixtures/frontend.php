@@ -7,9 +7,12 @@ if ($root === false) {
     throw new RuntimeException('Fixture project root required.');
 }
 session_save_path($root . '/sessions');
-if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/seed') {
-    session_start();
-    $_SESSION['jwt'] = 'fixture-token';
+if (in_array(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), ['/seed', '/seed-expired'], true)) {
+    $session = new \Gemvc\Stcms\Auth\AuthSession();
+    $session->signIn('fixture-token');
+    if (str_starts_with($_SERVER['REQUEST_URI'], '/seed-expired')) {
+        $_SESSION['_stcms_seen'] = time() - 1801;
+    }
     session_write_close();
     echo 'seeded';
     return;

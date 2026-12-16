@@ -46,13 +46,40 @@ if ($path === '/v1/large') {
     echo str_repeat('x', 8192);
     return;
 }
+if ($path === '/v1/auth/login') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (($data['password'] ?? null) !== 'correct') {
+        http_response_code(401);
+        echo '{"error":"private upstream login detail"}';
+        return;
+    }
+    $token = match ($data['email'] ?? '') {
+        'expired@example.test' => 'expired-token',
+        'forbidden@example.test' => 'forbidden-token',
+        'unavailable@example.test' => 'unavailable-token',
+        'malformed@example.test' => '',
+        default => 'fixture-token',
+    };
+    echo json_encode(['token' => $token, 'refresh_token' => 'private-refresh']);
+    return;
+}
 if ($path === '/v1/user/profile') {
+    if (($_SERVER['HTTP_AUTHORIZATION'] ?? null) === 'Bearer forbidden-token') {
+        http_response_code(403);
+        echo '{"error":"forbidden"}';
+        return;
+    }
+    if (($_SERVER['HTTP_AUTHORIZATION'] ?? null) === 'Bearer unavailable-token') {
+        http_response_code(503);
+        echo '{"error":"unavailable"}';
+        return;
+    }
     if (($_SERVER['HTTP_AUTHORIZATION'] ?? null) !== 'Bearer fixture-token') {
         http_response_code(401);
         echo '{"error":"unauthorized"}';
         return;
     }
-    echo '{"data":{"name":"Authenticated User"}}';
+    echo '{"data":{"name":"Authenticated User","token":"fixture-token","refresh_token":"private-refresh","password":"private-password","metadata":{"secret":"private"}}}';
     return;
 }
 if ($path !== '/v1/echo') {

@@ -69,19 +69,19 @@ class Router
         // Prepare template data
         $data = [
             'user' => $this->getUserData($app),
-            'jwt' => $app->getJwt(),
+            'authenticated' => $app->isAuthenticated(),
             'path' => $path,
-            'request' => $request
+            'request' => $request->forTemplate()
         ];
 
         try {
             $content = $templateEngine->render($templateName, $data);
-            return new Response($content, 200, ['Content-Type' => 'text/html']);
+            return new Response($content, 200, ['Content-Type' => 'text/html', 'Cache-Control' => 'no-store, private']);
         } catch (\Exception $e) {
             // Try fallback template
             try {
                 $content = $templateEngine->render('404.twig', $data);
-                return new Response($content, 404, ['Content-Type' => 'text/html']);
+                return new Response($content, 404, ['Content-Type' => 'text/html', 'Cache-Control' => 'no-store, private']);
             } catch (\Exception $e2) {
                 return new Response('Page not found', 404);
             }
@@ -105,10 +105,7 @@ class Router
         }
 
         try {
-            $apiClient = $app->getApiClient();
-            $response = $apiClient->get('/user/profile', $app->getJwt());
-            $data = $response['data'] ?? null;
-            return is_array($data) ? $data : null;
+            return \Gemvc\Stcms\Auth\Profile::load($app->getApiClient(), $app->getAuthSession());
         } catch (\Exception $e) {
             return null;
         }

@@ -1,6 +1,8 @@
 <?php
 namespace Gemvc\Stcms\Core;
 
+use Gemvc\Stcms\Auth\AuthSession;
+use Gemvc\Stcms\Auth\AuthRoutes;
 use Gemvc\Stcms\Service\ResponseProfile;
 use Gemvc\Stcms\Service\ServiceGateway;
 use Gemvc\Stcms\Service\Upstream;
@@ -9,7 +11,7 @@ class Application
 {
     private Router $router;
     private TemplateEngine $templateEngine;
-    private array $session;
+    private AuthSession $session;
     private ?ApiClient $apiClient;
     private ?ServiceGateway $serviceGateway;
 
@@ -20,18 +22,23 @@ class Application
         $this->apiClient = $apiClient;
         $this->serviceGateway = $serviceGateway;
 
-        // Read persisted session values only after PHP has restored the session.
-        if (session_status() === PHP_SESSION_NONE && !session_start()) {
-            throw new \RuntimeException('Unable to start STCMS session.');
-        }
-        $this->session = $_SESSION ?? [];
+        // Insecure cookies are permitted only by explicit opt-in for local development.
+        $secure = !(($_ENV['APP_ENV'] ?? 'production') === 'development'
+            && ($_ENV['STCMS_SESSION_COOKIE_SECURE'] ?? 'true') === 'false');
+        $this->session = new AuthSession($secure);
     }
 
     public function run(): void
     {
         try {
             $request = $this->createRequest();
-            $response = $this->router->handle($request, $this);
+            if (AuthRoutes::isReserved($request->getPath())) {
+                $response = ($_ENV['STCMS_AUTH_ENABLED'] ?? 'false') === 'true'
+                    ? (new AuthRoutes($this->session, $this->getApiClient()))->handle($request->getMethod(), $request->getPath())
+                    : AuthRoutes::error('NOT_FOUND', 404);
+            } else {
+                $response = $this->router->handle($request, $this);
+            }
             $this->sendResponse($response);
         } catch (\Throwable $e) {
             $this->handleError($e);
@@ -95,26 +102,55 @@ class Application
 
     public function getSession(): array
     {
-        return $this->session;
+        return $this->session->data();
     }
 
     public function setSession(string $key, $value): void
     {
-        $this->session[$key] = $value;
-        $_SESSION[$key] = $value;
+        if ($key === 'jwt') {
+            if ($value === null || $value === '') {
+                $this->clearJwt();
+            } elseif (is_string($value)) {
+                $this->setJwt($value);
+            } else {
+                throw new \InvalidArgumentException('Invalid JWT session value.');
+            }
+            return;
+        }
+        $this->session->set($key, $value);
     }
 
     public function getJwt(): ?string
     {
-        $jwt = $this->session['jwt'] ?? null;
-        return is_string($jwt) && $jwt !== '' ? $jwt : null;
+        return $this->session->token();
     }
 
-    public function setJwt(string $jwt): void
+    public function setJwt(#[\SensitiveParameter] string $jwt): void
     {
-        $this->setSession('jwt', $jwt);
+        $this->session->signIn($jwt);
     }
 
+    public function clearJwt(): void
+    {
+        $this->session->signOut();
+    }
+
+    public function getAuthSession(): AuthSession
+    {
+        return $this->session;
+    }
+
+    public function getCsrfToken(): string
+    {
+        return $this->session->csrfToken();
+    }
+
+    public function verifyCsrfToken(#[\SensitiveParameter] ?string $token): bool
+    {
+        return $this->session->verifyCsrf($token);
+    }
+
+    /** Local session state only; the upstream remains the authorization authority. */
     public function isAuthenticated(): bool
     {
         return $this->getJwt() !== null;

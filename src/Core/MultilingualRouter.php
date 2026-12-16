@@ -60,9 +60,9 @@ class MultilingualRouter extends Router
         // Prepare base template data, always available
         $data = [
             'user' => $this->getUserData($app),
-            'jwt' => $app->getJwt(),
+            'authenticated' => $app->isAuthenticated(),
             'path' => $path,
-            'request' => $request,
+            'request' => $request->forTemplate(),
             'lang' => $language,
             'get_params' => $request->getQuery(),
         ];
@@ -76,17 +76,17 @@ class MultilingualRouter extends Router
         try {
             // 1. First, try to match an exact template file e.g., /sub -> sub.twig
             $content = $templateEngine->render($templateName, $data);
-            return new Response($content, 200, ['Content-Type' => 'text/html']);
+            return new Response($content, 200, ['Content-Type' => 'text/html', 'Cache-Control' => 'no-store, private']);
         } catch (\Exception $e) {
             // 2. If exact match fails, check for an index file in a directory e.g., /sub -> /sub/index.twig
             try {
                 $content = $templateEngine->render($indexTemplateName, $data);
-                return new Response($content, 200, ['Content-Type' => 'text/html']);
+                return new Response($content, 200, ['Content-Type' => 'text/html', 'Cache-Control' => 'no-store, private']);
             } catch (\Exception $e2) {
                 // 3. If both fail, render 404 page
                 try {
                     $content = $templateEngine->render($language . '/404.twig', $data);
-                    return new Response($content, 404, ['Content-Type' => 'text/html']);
+                    return new Response($content, 404, ['Content-Type' => 'text/html', 'Cache-Control' => 'no-store, private']);
                 } catch (\Exception $e3) {
                     return new Response('Page not found', 404);
                 }

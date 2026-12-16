@@ -45,7 +45,6 @@ final class AuthRoutes
             '/_stcms/login' => $this->login(),
             '/_stcms/logout' => $this->logout(),
             '/_stcms/profile' => $this->profile(),
-            default => self::error('NOT_FOUND', 404),
         };
     }
 

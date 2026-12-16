@@ -55,8 +55,7 @@ export const registry = {
     'user-profile-root': {
         component: UserProfile,
         getProps: (el) => ({
-            user: JSON.parse(el.dataset.user),
-            jwt: el.dataset.jwt
+            user: JSON.parse(el.dataset.user)
         })
     },
     'contact-form-root': {
@@ -77,8 +76,7 @@ export const registry = {
         <div class="bg-gray-50 p-4 rounded mb-4">
             <h3 class="font-semibold mb-2">Twig Template</h3>
             <pre><code class="language-twig">&lt;div id="user-profile-root" 
-     data-user='{{ user|json_encode }}' 
-     data-jwt="{{ jwt }}"&gt;
+     data-user='{{ user|json_encode|e('html_attr') }}'&gt;
     &lt;!-- React component will render here --&gt;
 &lt;/div&gt;</code></pre>
         </div>

@@ -65,6 +65,11 @@ class Request
         return $this->routeParams[$key] ?? null;
     }
 
+    public function forTemplate(): TemplateRequest
+    {
+        return new TemplateRequest($this->method, $this->path, $this->query, $this->routeParams);
+    }
+
     public function isGet(): bool
     {
         return $this->method === 'GET';

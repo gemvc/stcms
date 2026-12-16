@@ -141,7 +141,7 @@ Bootstrap injects the configured client into Application; registered route handl
 
 JSON methods return object/array data, return an empty array for empty 204/205 responses, and throw `ApiException` for unsuccessful status codes, transport failures or invalid JSON. The lower-level `request()` method returns a typed HTTP response (including non-2xx statuses) and preserves raw bytes and response headers for future protocol adapters. Default response bounds are 1 MiB body and 64 KiB headers; configure them in the ApiClient constructor. The HTTP transport is independently injectable through `HttpClientInterface`.
 
-Existing session JWT-to-template/React behavior has been retained for compatibility in this transport migration; it is not a new browser authentication design. The opt-in Message Engine response profile and multi-upstream aggregation are available as described below. Server-side authentication hardening is separate follow-up work. No GEMVC Core upgrade is required.
+Bearer credentials stay server-side; see **Server-side authentication** below. No GEMVC Core upgrade is required.
 
 ## Multi-service gateway (Message Engine Developer Preview)
 
@@ -264,3 +264,61 @@ For custom host routes, construct a Router, register handlers, then call `$boots
 
 **STCMS** – The expert's choice for hybrid frontends. Build powerful, multilanguage applications with PHP and React in a simple, AI-ready library. 🚀
 
+
+
+## Server-side authentication
+
+STCMS is a backend-for-frontend, not an identity provider. The trusted upstream
+must validate tokens and authorization for each protected operation. The
+built-in auth endpoints are disabled by default; enable them only for the
+existing JSON API contract:
+
+```dotenv
+STCMS_AUTH_ENABLED=true
+API_BASE_URL=https://api.example.com/v1
+```
+
+- The upstream receives `POST /auth/login` with JSON `email` and `password`;
+  a successful JSON response must contain a nonempty bearer `token` at its root.
+- `GET /user/profile` must produce a JSON object with `data` containing the
+  profile. Only selected scalar display fields are returned to Twig/React.
+- Custom authentication contracts (including MessageV1, refresh, MFA and token
+  revocation) require a host-owned PHP route or later explicit integration.
+  Never fall back between protocols or forward browser-selected upstreams.
+
+| Same-origin route | Method | Behavior |
+|---|---|---|
+| `/_stcms/session` | GET | Local `authenticated` flag and session-bound `csrfToken` |
+| `/_stcms/login` | POST | JSON email/password, `X-CSRF-Token` required; rotate session and CSRF |
+| `/_stcms/profile` | GET | Selected display fields; upstream 401 clears local session |
+| `/_stcms/logout` | POST | CSRF required; discard local session and rotate identifiers |
+
+The scaffold provides `assets/js/auth.js` with `getSession`, `login`,
+`getProfile` and `logout` helpers. No JWT is sent in HTML, JSON response bodies,
+DOM attributes or browser storage by the default auth flow. Never enable
+cross-origin access to these routes. The `/_stcms` namespace is reserved,
+including when built-in routes are disabled.
+
+Cookie-only sessions require strict mode, HttpOnly, SameSite=Lax, host-only
+cookies at path `/`, and Secure in production. For local HTTP development only,
+set **both** `APP_ENV=development` and `STCMS_SESSION_COOKIE_SECURE=false`.
+Production needs HTTPS and trusted local/private or TLS-protected backend
+transport. Enforce rate limits on login at the backend and ingress; the
+built-in bridge preserves upstream 429 responses. Do not log request bodies,
+authorization headers or session contents. Use a protected, locking PHP
+session store and do not cache authenticated HTML or auth endpoints.
+Sessions expire after 30 minutes idle or 12 hours absolute. Sign-in, sign-out
+and expiration replace the session ID and clear previous account-scoped state.
+Concurrent requests during a transition may need to reload session state.
+
+**Migration:** Existing browser JWT integrations must be removed. Twig now gets
+`authenticated`, selected `user` fields, and a public request metadata view
+(method, path, query and route parameters; no body or Authorization).
+Existing legacy JWT sessions without the new timestamps are invalidated once.
+Server PHP can still call `getJwt()`, `setJwt()`, `clearJwt()` and `getSession()`;
+do not serialize the result to the browser. Setting a JWT starts a new session.
+For custom same-origin mutation routes, explicitly call
+`$app->verifyCsrfToken($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)` before any action
+and reject invalid tokens. Custom routes must enforce authorization upstream
+and cannot rely on the local flag as proof of identity.
+Logout is local and does not revoke a token at the upstream.

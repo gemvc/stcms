@@ -37,7 +37,7 @@ jobs:
       - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php -l bin/stcms
       - run: composer test
-      - name: PHPStan Level 9 (HTTP and service gateway)
+      - name: PHPStan Level 9 (HTTP, service gateway and auth)
         run: composer phpstan:transport
 
   consumer-install:

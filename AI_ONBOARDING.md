@@ -165,7 +165,7 @@ The `public/index.php` file bootstraps the entire application. It loads Composer
   - `asset()` - Generate asset URLs
   - `route()` - Generate route URLs
   - `json_encode()` - JSON encoding helper
-  - `is_authenticated()` - Authentication check
+  - `authenticated` - Authentication check
 
 ### ApiClient.php
 - HTTP API communication using gemvc/http-client 1.3+ through an injectable typed transport.
@@ -181,18 +181,17 @@ The `public/index.php` file bootstraps the entire application. It loads Composer
 
 - **Twig** renders the main HTML structure and server-side content.
 - **React** is used for interactive UI components, mounted into specific `<div id="..."></div>` elements.
-- Data is passed from PHP/Twig to React via `data-*` attributes (e.g., `data-user`, `data-jwt`).
+- Data is passed from PHP/Twig to React via `data-*` attributes (e.g., `data-user` only).
 - Vite bundles React code for production.
 - Example:
   ```twig
-  <div id="user-profile-root" data-user='{{ user|json_encode }}' data-jwt="{{ jwt }}"></div>
+  <div id="user-profile-root" data-user='{{ user|json_encode|e('html_attr') }}'></div>
   ```
   ```jsx
   const el = document.getElementById('user-profile-root');
   if (el) {
     const user = JSON.parse(el.dataset.user);
-    const jwt = el.dataset.jwt;
-    createRoot(el).render(<UserProfile user={user} jwt={jwt} />);
+    createRoot(el).render(<UserProfile user={user} />);
   }
   ```
 
@@ -200,9 +199,9 @@ The `public/index.php` file bootstraps the entire application. It loads Composer
 
 ## 7. Authentication & Security Model
 
-- **JWT is only exposed to React if the user is authenticated** (JWT is present in PHP session).
-- **No JWT if not authenticated**—React knows to show login or restrict access.
-- **React uses JWT for API requests** (e.g., via Axios/fetch, in Authorization header).
+- **JWT always remains in the server-side PHP session.**
+- **Use local authenticated state for UI hints only.**
+- **React calls fixed same-origin STCMS routes using a session cookie and a CSRF header for mutations.** See README authentication section.
 - **JWT is never generated or verified in the frontend**—all JWT logic is handled by the backend (GEMVC API).
 - **Session management and login/logout handled by PHP backend.**
 - **Best practice:** Always validate JWTs on the backend for every API request.
@@ -390,7 +389,7 @@ The `renderMultilingualTemplate` method in `src/Core/MultilingualRouter.php` pre
 // ... inside renderMultilingualTemplate method
 // Prepare base template data, always available
 $data = [
-    // ... existing data (user, jwt, lang, etc.)
+    // ... existing data (user, authenticated, lang, etc.)
 ];
 
 // --- ADD YOUR PAGE-SPECIFIC LOGIC HERE ---
@@ -438,10 +437,7 @@ You can register your own custom PHP functions with the Twig environment in the 
 
 ```php
 // ... inside addCustomFunctions method
-// Add is_authenticated function
-$this->twig->addFunction(new \Twig\TwigFunction('is_authenticated', function () {
-    return isset($_SESSION['jwt']);
-}));
+// Use the authenticated context flag for presentation instead of a Twig auth function.
 
 // --- ADD YOUR NEW FUNCTION HERE ---
 $this->twig->addFunction(new \Twig\TwigFunction('format_price', function (string $price, string $currency = '$') {
@@ -488,13 +484,12 @@ This makes your custom PHP functions available globally as if they were built-in
 ## 15. Passing Data from PHP/Twig to React
 - Use `data-*` attributes in your HTML:
   ```twig
-  <div id="user-profile-root" data-user='{{ user|json_encode }}' data-jwt="{{ jwt }}"></div>
+  <div id="user-profile-root" data-user='{{ user|json_encode|e('html_attr') }}'></div>
   ```
 - Parse these in the registry:
   ```js
   getProps: (el) => ({
     user: JSON.parse(el.dataset.user),
-    jwt: el.dataset.jwt,
   })
   ```
 
@@ -510,7 +505,7 @@ This makes your custom PHP functions available globally as if they were built-in
 ## 17. Advanced Features & Best Practices
 
 ### Security & Authentication
-- JWT is only exposed to React if authenticated.
+- JWT is never exposed to React or Twig.
 - All sensitive logic (JWT, session, API) is handled server-side.
 - Use HTTPS and secure headers (see `.htaccess`).
 
@@ -1091,7 +1086,7 @@ The `renderMultilingualTemplate` method in `src/Core/MultilingualRouter.php` pre
 // ... inside renderMultilingualTemplate method
 // Prepare base template data, always available
 $data = [
-    // ... existing data (user, jwt, lang, etc.)
+    // ... existing data (user, authenticated, lang, etc.)
 ];
 
 // --- ADD YOUR PAGE-SPECIFIC LOGIC HERE ---
@@ -1139,10 +1134,7 @@ You can register your own custom PHP functions with the Twig environment in the 
 
 ```php
 // ... inside addCustomFunctions method
-// Add is_authenticated function
-$this->twig->addFunction(new \Twig\TwigFunction('is_authenticated', function () {
-    return isset($_SESSION['jwt']);
-}));
+// Use the authenticated context flag for presentation instead of a Twig auth function.
 
 // --- ADD YOUR NEW FUNCTION HERE ---
 $this->twig->addFunction(new \Twig\TwigFunction('format_price', function (string $price, string $currency = '$') {
@@ -1189,13 +1181,12 @@ This makes your custom PHP functions available globally as if they were built-in
 ## 15. Passing Data from PHP/Twig to React
 - Use `data-*` attributes in your HTML:
   ```twig
-  <div id="user-profile-root" data-user='{{ user|json_encode }}' data-jwt="{{ jwt }}"></div>
+  <div id="user-profile-root" data-user='{{ user|json_encode|e('html_attr') }}'></div>
   ```
 - Parse these in the registry:
   ```js
   getProps: (el) => ({
     user: JSON.parse(el.dataset.user),
-    jwt: el.dataset.jwt,
   })
   ```
 
@@ -1211,7 +1202,7 @@ This makes your custom PHP functions available globally as if they were built-in
 ## 17. Advanced Features & Best Practices
 
 ### Security & Authentication
-- JWT is only exposed to React if authenticated.
+- JWT is never exposed to React or Twig.
 - All sensitive logic (JWT, session, API) is handled server-side.
 - Use HTTPS and secure headers (see `.htaccess`).
 

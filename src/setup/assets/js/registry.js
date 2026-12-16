@@ -12,10 +12,9 @@ export const registry = {
   'user-profile-root': {
     component: UserProfile, 
     getProps: (el) => {
-      // if has props (e.g. <div id="user-profile-root" data-user='{"name": "John"}' data-jwt="token"></div>)
+      // Only public display fields are passed from Twig.
       return {
-        user: JSON.parse(el.dataset.user), //the data attributes are parsed using JSON.parse
-        jwt: el.dataset.jwt,
+        user: JSON.parse(el.dataset.user || 'null'),
       };
     },
   },

@@ -75,14 +75,13 @@ export default function Hello() &#123;
             <div class="bg-white p-8 rounded-lg shadow-md">
                 <h2 class="text-3xl font-semibold mb-6 text-gray-800">Advanced Example: User Profile in assets/js/components/UserProfile.jsx</h2>
                 <p class="text-gray-600 mb-6">
-                    This example shows how to pass user data and handle authentication tokens securely.
+                    This example shows how to pass only public display fields.
                 </p>
 
                 <div class="bg-gray-50 p-4 rounded mb-6">
                     <h4 class="font-semibold mb-2">Twig Template Code:</h4>
                     <pre><code class="language-html">&lt;div id="user-profile-root" 
-     data-user='{{ user|json_encode }}' 
-     data-jwt="{{ jwt }}"&gt;
+     data-user='{{ user|json_encode|e('html_attr') }}'&gt;
     &lt;!-- React component will render here --&gt;
 &lt;/div&gt;</code></pre>
                 </div>
@@ -117,7 +116,7 @@ export default function Hello() &#123;
                 <div class="border-2 border-dashed border-gray-300 p-6 rounded">
                     <h4 class="font-semibold mb-4">Live Example:</h4>
                     <div
-                        id="user-profile-root" data-user='{"name": "John Doe", "email": "john@example.com", "role": "admin"}' data-jwt="dummy-jwt"><!-- React component will render here -->
+                        id="user-profile-root" data-user='{"name": "John Doe", "email": "john@example.com", "role": "admin"}'><!-- React component will render here -->
                     </div>
                 </div>
             </div>

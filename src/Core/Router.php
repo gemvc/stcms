@@ -27,6 +27,7 @@ class Router
         }
 
         // Check for dynamic routes (simple pattern matching)
+        $params = [];
         foreach ($this->routes[$method] ?? [] as $route => $handler) {
             if ($this->matchRoute($route, $path, $params)) {
                 $request->setRouteParams($params);
@@ -97,7 +98,7 @@ class Router
         return $template . '.twig';
     }
 
-    private function getUserData(Application $app): ?array
+    protected function getUserData(Application $app): ?array
     {
         if (!$app->isAuthenticated()) {
             return null;
@@ -106,7 +107,8 @@ class Router
         try {
             $apiClient = $app->getApiClient();
             $response = $apiClient->get('/user/profile', $app->getJwt());
-            return $response['data'] ?? null;
+            $data = $response['data'] ?? null;
+            return is_array($data) ? $data : null;
         } catch (\Exception $e) {
             return null;
         }

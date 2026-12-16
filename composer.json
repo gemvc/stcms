@@ -4,12 +4,13 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": ">=8.2",
+        "php": "^8.2",
         "twig/twig": "^3.0",
         "symfony/console": "^7.0",
         "symfony/filesystem": "^7.0",
         "symfony/dotenv": "^7.0",
-        "guzzlehttp/guzzle": "^7.8"
+        "gemvc/http-client": "^1.3",
+        "ext-curl": "*"
     },
     "autoload": {
         "psr-4": {
@@ -30,7 +31,20 @@
         "exclude": [
             "/.git",
             "/.github",
-            "/.vscode"
+            "/.vscode",
+            "/tests",
+            "/phpunit.xml"
         ]
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --do-not-cache-result --fail-on-deprecation"
     }
 }

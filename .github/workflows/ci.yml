@@ -1,0 +1,72 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, mbstring, dom
+          coverage: none
+          tools: composer
+      - run: composer validate --strict --no-interaction
+      - run: composer update --no-interaction --prefer-dist --no-progress
+      - run: composer check-platform-reqs
+      - name: Confirm released transport dependency
+        run: |
+          composer show gemvc/http-client
+          php -r 'require "vendor/autoload.php"; if (!interface_exists("Gemvc\\Http\\Client\\HttpClientInterface") || class_exists("GuzzleHttp\\Client")) exit(1);'
+      - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php -l bin/stcms
+      - run: composer test
+
+  consumer-install:
+    name: Composer consumer and CLI scaffold
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, dom
+          coverage: none
+          tools: composer
+      - name: Install as a library and render generated project
+        run: |
+          set -euo pipefail
+          mkdir /tmp/stcms-consumer
+          cd /tmp/stcms-consumer
+          php -r 'file_put_contents("composer.json", json_encode(["repositories"=>[["type"=>"path","url"=>getenv("GITHUB_WORKSPACE"),"options"=>["symlink"=>false,"versions"=>["gemvc/stcms"=>"0.0.0"]]]],"require"=>["gemvc/stcms"=>"0.0.0"]], JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));'
+          composer install --no-dev --no-interaction --prefer-dist
+          composer show gemvc/http-client
+          composer check-platform-reqs --no-dev
+          php -r 'require "vendor/autoload.php"; if (class_exists("GuzzleHttp\\Client") || class_exists("PHPUnit\\Framework\\TestCase")) exit(1);'
+          php vendor/bin/stcms init
+          test -f public/index.php
+          grep -q '^API_BASE_URL=' .env
+          php -S 127.0.0.1:18765 -t public public/index.php > /tmp/stcms-consumer.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat /tmp/stcms-consumer.log' EXIT
+          for i in {1..50}; do
+            if curl -fsS http://127.0.0.1:18765/en/ > /tmp/stcms-consumer.html; then break; fi
+            sleep 0.1
+          done
+          grep -q 'Welcome to STCMS!' /tmp/stcms-consumer.html

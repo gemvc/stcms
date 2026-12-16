@@ -6,17 +6,19 @@ class Application
     private Router $router;
     private TemplateEngine $templateEngine;
     private array $session;
+    private ?ApiClient $apiClient;
 
-    public function __construct(Router $router, TemplateEngine $templateEngine)
+    public function __construct(Router $router, TemplateEngine $templateEngine, ?ApiClient $apiClient = null)
     {
         $this->router = $router;
         $this->templateEngine = $templateEngine;
-        $this->session = $_SESSION ?? [];
-        
-        // Start session if not already started
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
+        $this->apiClient = $apiClient;
+
+        // Read persisted session values only after PHP has restored the session.
+        if (session_status() === PHP_SESSION_NONE && !session_start()) {
+            throw new \RuntimeException('Unable to start STCMS session.');
         }
+        $this->session = $_SESSION ?? [];
     }
 
     public function run(): void
@@ -25,7 +27,7 @@ class Application
             $request = $this->createRequest();
             $response = $this->router->handle($request, $this);
             $this->sendResponse($response);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->handleError($e);
         }
     }
@@ -59,15 +61,23 @@ class Application
         echo $response->getContent();
     }
 
-    private function handleError(\Exception $e): void
+    private function handleError(\Throwable $e): void
     {
         http_response_code(500);
-        echo "Internal Server Error: " . $e->getMessage();
+        error_log('STCMS request failed: ' . get_class($e));
+        echo 'Internal Server Error';
     }
 
     public function getTemplateEngine(): TemplateEngine
     {
         return $this->templateEngine;
+    }
+
+    public function getApiClient(): ApiClient
+    {
+        return $this->apiClient ??= new ApiClient(
+            $_ENV['API_BASE_URL'] ?? $_ENV['API_EXAMPLE_URL'] ?? 'http://localhost:80'
+        );
     }
 
     public function getSession(): array
@@ -83,7 +93,8 @@ class Application
 
     public function getJwt(): ?string
     {
-        return $this->session['jwt'] ?? null;
+        $jwt = $this->session['jwt'] ?? null;
+        return is_string($jwt) && $jwt !== '' ? $jwt : null;
     }
 
     public function setJwt(string $jwt): void
@@ -93,6 +104,6 @@ class Application
 
     public function isAuthenticated(): bool
     {
-        return isset($this->session['jwt']);
+        return $this->getJwt() !== null;
     }
 } 

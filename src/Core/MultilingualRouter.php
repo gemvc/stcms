@@ -93,19 +93,4 @@ class MultilingualRouter extends Router
             }
         }
     }
-    
-    private function getUserData(Application $app): ?array
-    {
-        if (!$app->isAuthenticated()) {
-            return null;
-        }
-
-        try {
-            $apiClient = $app->getApiClient();
-            $response = $apiClient->get('/user/profile', $app->getJwt());
-            return $response['data'] ?? null;
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
 }
